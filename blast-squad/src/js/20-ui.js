@@ -1,6 +1,6 @@
 // ---------- UI: the lobby and menus (DOM overlay, landscape) ----------
 // Screens: lobby, panels (events, brawlers, brawler details, Trophy Road, pass, shop, quests,
-// friends, settings), drop opening, matchmaking, VS intro, results, pause, modal and toasts.
+// friends, settings, account), drop opening, matchmaking, VS intro, results, pause, modal and toasts.
 // Data comes only from Meta / SAVE / BRAWLERS; pictures from Art. The game wires the hooks:
 //   UI.onPlay(event, bk)  UI.onFriendHost(opts)  UI.onFriendJoin(code)  UI.onFriendStart()
 //   UI.onFriendLeave()  UI.onSettings(settings)
@@ -75,7 +75,10 @@ const UI = (() => {
     clearTimeout(toastT);
     toastT = setTimeout(() => t.classList.remove('show'), 1900);
   };
+  let askRes = null; // a cloud-save question waiting for its answer (replacing its modal answers "later")
+  const dropAsk = () => { if (askRes) { const r = askRes; askRes = null; r(null); } };
   U.modal = (html, buttons) => {
+    dropAsk();
     const m = el('modal');
     const bts = (buttons || [{ text: 'OK', cls: 'y' }]).map((b, i) => `<button class="btn ${b.cls || ''} o" data-mb="${i}">${esc(b.text)}</button>`).join('');
     m.innerHTML = `<div class="card">${html}<div style="display:flex;gap:.6em;justify-content:center">${bts}</div></div>`;
@@ -83,7 +86,7 @@ const UI = (() => {
     paint(m);
     bind(m, '[data-mb]', (b) => { show('modal', false); const f = (buttons || [])[+b.dataset.mb]; if (f && f.fn) f.fn(); });
   };
-  U.closeModal = () => show('modal', false);
+  U.closeModal = () => { dropAsk(); show('modal', false); };
 
   // ---- lobby ----
   let heroRaf = 0, heroT = 0, heroLast = 0;
@@ -138,7 +141,7 @@ const UI = (() => {
     const L = el('lobby');
     L.innerHTML = `
       <div class="top">
-        <button class="prof" data-go="settings">${pcv(s.icon, 2.2)}<div><div class="nm o">${esc(s.name)}</div><div class="tt o"><i class="troi"></i> ${fmtNum(total)}</div></div></button>
+        <button class="prof" data-go="settings">${pcv(s.icon, 2.2)}<div><div class="nm o">${esc(s.name)}${cloudBadge()}</div><div class="tt o"><i class="troi"></i> ${fmtNum(total)}</div></div></button>
         <button class="road-mini ${rs.ready ? 'dot' : ''}" data-go="road" style="position:relative"><div class="lab o"><span>Trophy Road</span><span>${next ? '<i class="troi"></i> ' + next.t : 'Max'}</span></div><div class="bar"><i style="width:${pct}%"></i></div></button>
         ${curHtml()}
       </div>
@@ -163,6 +166,7 @@ const UI = (() => {
       if (!e || !e.ready) { U.toast('This event is coming soon'); return; }
       if (U.onPlay) U.onPlay(e, S().sel);
     });
+    if (typeof Cloud !== 'undefined') Cloud.poke();
     heroLast = 0;
     if (!heroRaf && typeof requestAnimationFrame !== 'undefined') heroRaf = requestAnimationFrame(heroLoop);
   };
@@ -350,12 +354,14 @@ const UI = (() => {
       const tog = (k, label) => `<div class="set"><span>${label}</span><button class="btn tog ${st[k] ? 'g' : 'dark'} o" data-tog="${k}">${st[k] ? 'ON' : 'OFF'}</button></div>`;
       const body = `<div class="rows">
         <div class="card set"><span>Name</span><input class="nm" id="pname" maxlength="16" value="${esc(S().name)}"></div>
+        <div class="card set"><span>Account <span class="muted" style="font-size:.75em">${esc(cloudLine())}</span></span><button class="btn ${ci().signedIn || ci().hosted ? 'dark' : 'b'} o" data-go="account">${ci().signedIn ? 'Manage' : ci().hosted && ci().hosted !== 'ready' ? 'Details' : 'Log in'}</button></div>
         <div class="card rows">${tog('sound', 'Sound effects')}${tog('music', 'Music')}${tog('vibrate', 'Vibration')}${tog('leftHanded', 'Left-handed controls')}
           <div class="set"><span>Graphics</span><span>${['auto', 'high', 'low'].map((q) => `<button class="btn ${st.quality === q ? 'g' : 'dark'} o" data-q="${q}">${q.toUpperCase()}</button>`).join(' ')}</span></div>
           <div class="set"><span>Button size</span><span>${[['S', 0.85], ['M', 1], ['L', 1.2], ['XL', 1.4]].map(([n, v]) => `<button class="btn ${(+st.btnSize || 1) === v ? 'g' : 'dark'} o" data-bs="${v}">${n}</button>`).join(' ')}</span></div></div>
         <div class="card muted" style="font-size:.72em;font-family:system-ui,sans-serif;font-weight:700">Controls: drag on the left to move. Tap the red button to auto-aim, or drag it to aim and release to fire. The yellow button fires your super once it's charged; the green one uses your gadget. Keyboard: WASD, mouse aim, click to attack, Space for super, Q for gadget.</div>
       </div>`;
       const P = panel('Settings', body);
+      bind(P, '[data-go]', (b) => U.open(b.dataset.go));
       const apply = () => { saveGame(); if (U.onSettings) U.onSettings(S().settings); };
       bind(P, '[data-tog]', (b) => { st[b.dataset.tog] = !st[b.dataset.tog]; apply(); PANELS.settings(); });
       bind(P, '[data-q]', (b) => { st.quality = b.dataset.q; apply(); PANELS.settings(); });
@@ -364,6 +370,109 @@ const UI = (() => {
       nm.addEventListener('change', () => { const v = nm.value.trim().slice(0, 16); if (v) { S().name = v; saveGame(); } });
     },
   };
+
+  // ---- account: cloud save (Cloud in 18-savecloud.js) ----
+  const ci = () => (typeof Cloud !== 'undefined' ? Cloud.info() : { configured: false, hosted: '', signedIn: false, expired: false, label: '', status: 'idle', last: 0, error: '', idOnly: false });
+  let badgeOn = false; // what the lobby last painted
+  const cloudBadge = () => { const i = ci(); badgeOn = i.signedIn; return i.signedIn ? ` <span title="Cloud save" style="font-size:.8em;opacity:${i.status === 'synced' ? 1 : 0.55}">☁</span>` : ''; };
+  function cloudLine() {
+    const i = ci();
+    if (i.hosted && i.hosted !== 'ready') return i.hosted === 'connecting' ? 'Connecting...' : 'Saved on this device only';
+    if (!i.signedIn) return i.expired ? 'Session ended - log in again' : 'Not logged in';
+    switch (i.status) {
+      case 'syncing': return 'Saving...';
+      case 'synced': return 'Saved to the cloud';
+      case 'offline': return 'Offline - will save when online';
+      case 'error': return i.error || 'Cloud save failed';
+      case 'waiting': return 'Waiting to save';
+    }
+    return i.label;
+  }
+  const ago = (t) => { const d = Date.now() - t; return !t ? 'never' : d < 60000 ? 'just now' : fmtDuration(d) + ' ago'; };
+  const NOTE = 'font-size:.72em;font-family:system-ui,sans-serif;font-weight:700';
+  let accBusy = false;
+  PANELS.account = () => {
+    const i = ci();
+    let body;
+    const H = i.hosted; // set when the page is a Claude artifact: IDs live inside the viewer's Claude account
+    const IDO = i.idOnly; // IDs only: no email addresses, no password reset
+    if (H && H !== 'ready') {
+      const off = { connecting: ['Connecting...', 'One moment.'], unavailable: ['Accounts are not available here', 'This view of the page cannot reach your Claude account (you may be signed out), so progress is saved on this device only. Open the link while signed in to Claude to log in.'], readonly: ['Saved on this device only', 'You have view-only access to this page, so accounts cannot be saved online. Ask the owner for Contributor access.'] }[H];
+      body = `<div class="rows"><div class="card rows"><div class="o">${off[0]}</div><div class="muted" style="${NOTE}">${off[1]}</div></div></div>`;
+    } else if (!i.configured) {
+      body = `<div class="rows"><div class="card rows"><div class="o">Accounts are not set up yet</div><div class="muted" style="${NOTE}">This copy of the game has no cloud project connected. The owner of the site can connect one in a few minutes: see "Accounts and cloud save" in the README. Until then your progress is saved on this device.</div></div></div>`;
+    } else if (i.signedIn) {
+      body = `<div class="rows">
+        <div class="card set"><span>Logged in as <span style="color:var(--yellow)">${esc(i.label)}</span></span><button class="btn r o" data-out ${accBusy ? 'disabled' : ''}>Log out</button></div>
+        <div class="card set"><span>☁ ${esc(cloudLine())} <span class="muted" style="font-size:.75em">· last saved ${esc(ago(i.last))}</span></span><button class="btn b o" data-sync ${accBusy || i.status === 'syncing' ? 'disabled' : ''}>Save now</button></div>
+        <div class="card muted" style="${NOTE}">Your progress is saved to your account after every match and purchase. Log in with the same ID on another phone, tablet or computer to keep playing from here${H ? ' (open this link there, signed in to the same Claude account)' : ''}. Sound, graphics and button settings stay with each device.</div>
+      </div>`;
+    } else {
+      body = `<div class="rows">
+        <div class="card rows"><div class="o">${i.expired ? 'Log in again to keep saving' : 'Log in to save your progress'}</div>
+          <div class="set"><span>${IDO ? 'ID' : 'ID or email'}</span><input class="nm" id="acid" maxlength="${IDO ? 20 : 60}" autocomplete="username" autocapitalize="none" spellcheck="false" ${IDO ? '' : 'inputmode="email"'} value="${esc(i.expired ? i.label : '')}"></div>
+          <div class="set"><span>Password</span><input class="nm" id="acpw" type="password" maxlength="60" autocomplete="current-password"></div>
+          <div style="display:flex;gap:.6em;flex-wrap:wrap"><button class="btn y o" data-in ${accBusy ? 'disabled' : ''}>Log in</button><button class="btn g o" data-up ${accBusy ? 'disabled' : ''}>Create account</button>${IDO ? '' : `<button class="btn dark o" data-forgot ${accBusy ? 'disabled' : ''} style="font-size:.8em">Forgot password</button>`}</div>
+          <div class="muted" id="acmsg" style="${NOTE};min-height:1.3em"></div></div>
+        <div class="card muted" style="${NOTE}">With an account your trophies, brawlers and coins are saved online, so you can log in on any device and continue. Creating an account keeps the progress you have on this device. ${H ? 'Pick any ID (3-20 letters or digits) and a password of 6 or more characters. IDs are stored inside your Claude account: an ID works on every device that opens this link signed in to the same Claude account. A forgotten password cannot be reset.' : IDO ? 'Pick any ID (3-20 letters or digits) and a password of 6 or more characters. Use a password you do not use anywhere else; a forgotten password cannot be reset.' : 'Pick any ID (3-20 letters or digits) or use your email address; only an email address can reset a forgotten password.'}</div>
+      </div>`;
+    }
+    const P = panel('Account', body, { back: () => U.open('settings') });
+    const msg = (t, bad) => { const m = $('acmsg'); if (m) { m.textContent = t; m.style.color = bad ? '#ff8a8a' : ''; } else if (t) U.toast(t); };
+    const go = async (what) => {
+      if (accBusy) return;
+      const id = ($('acid').value || '').trim(), pw = $('acpw').value || '';
+      if (!id) { msg(IDO ? 'Enter your ID.' : 'Enter your ID or email address.', true); return; }
+      accBusy = true;
+      msg(what === 'forgot' ? 'Sending...' : 'Connecting...');
+      let err = null;
+      try {
+        if (what === 'forgot') await Cloud.resetPassword(id);
+        else await Cloud[what](id, pw);
+      } catch (e) { err = e; }
+      accBusy = false;
+      if (err) { msg(Cloud.message(err), true); return; }
+      if (what === 'forgot') { msg('Check your inbox for a link to set a new password.'); return; }
+      if (U.screen === 'panel' && U.panelName === 'account') PANELS.account();
+      U.toast(what === 'signup' ? 'Account created. Your progress is saved.' : 'Logged in.');
+    };
+    bind(P, '[data-in]', () => go('login'));
+    bind(P, '[data-up]', () => go('signup'));
+    bind(P, '[data-forgot]', () => go('forgot'));
+    const pwEl = $('acpw');
+    if (pwEl) pwEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') go('login'); });
+    bind(P, '[data-sync]', async () => { await Cloud.syncNow(); const j = ci(); if (j.status === 'synced') U.toast('Saved to the cloud.'); else if (j.status === 'offline') U.toast('No connection.'); });
+    bind(P, '[data-out]', async () => {
+      if (accBusy) return;
+      accBusy = true;
+      let done = false;
+      try { done = await Cloud.logout(false); } catch (e) { done = false; }
+      accBusy = false;
+      if (done) { U.open('account'); U.toast('Logged out.'); return; }
+      U.modal(`<div class="o">Not saved yet</div><div class="muted" style="${NOTE}">Your latest progress could not be saved to the cloud (no connection?). If you log out now it is lost.</div>`, [
+        { text: 'Stay logged in', cls: 'y' },
+        { text: 'Log out anyway', cls: 'r', fn: async () => { await Cloud.logout(true); U.open('account'); } },
+      ]);
+    });
+  };
+  // Cloud hooks: repaint the status, and let the player settle two different saves.
+  U.canInterrupt = () => (U.screen === 'lobby' || U.screen === 'panel') && !el('modal').classList.contains('show');
+  if (typeof Cloud !== 'undefined') {
+    Cloud.onChange = () => {
+      if (accBusy || el('modal').classList.contains('show')) return;
+      if (U.screen === 'panel' && U.panelName === 'account') PANELS.account();
+      else if (U.screen === 'lobby' && ci().signedIn !== badgeOn) U.showLobby();
+    };
+    Cloud.ask = (local, cloud) => new Promise((resolve) => {
+      const col = (title, d, when) => `<div class="card" style="flex:1;min-width:9em;background:rgba(10,4,30,.5)"><div class="o" style="color:var(--yellow)">${title}</div><div>${esc(d.name)}</div><div><i class="troi"></i> ${fmtNum(d.trophies)}</div><div style="font-size:.8em">${d.brawlers} brawler${d.brawlers === 1 ? '' : 's'} · ${fmtNum(d.played)} matches</div><div style="font-size:.8em"><i class="coin"></i> ${fmtNum(d.coins)}</div><div class="muted" style="font-size:.7em">${esc(when)}</div></div>`;
+      U.modal(`<div class="o">Two different saves</div><div class="muted" style="${NOTE}">This device and your account have different progress. Which one do you want to keep? The other one is replaced.</div>
+        <div style="display:flex;gap:.6em;text-align:center">${col('This device', local, 'played here')}${col('Your account', cloud, cloud.at ? 'saved ' + ago(cloud.at) : 'saved online')}</div>`, [
+        { text: 'Keep this device', cls: 'b', fn: () => { askRes = null; resolve('local'); } },
+        { text: 'Keep account', cls: 'y', fn: () => { askRes = null; resolve('cloud'); } },
+      ]);
+      askRes = resolve;
+    });
+  }
   function rewardText(g) { return rewardHtml(g).replace(/<[^>]+>/g, '').trim(); }
 
   // ---- drop opening: tap to climb rarities, like the original ----
@@ -505,7 +614,7 @@ const UI = (() => {
     });
   };
   U.hidePause = () => show('pause', false);
-  U.hideAll = () => { hideScreens(); show('modal', false); U.screen = ''; };
+  U.hideAll = () => { dropAsk(); hideScreens(); show('modal', false); U.screen = ''; };
 
   // ---- friend lobby (state from the network layer) ----
   // state: { role: 'host' | 'guest', code, status, friend: { name, bk } | null, mode, map, sameTeam, canStart }

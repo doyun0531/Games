@@ -40,6 +40,12 @@ const Game = {
     const pb = $('pausebtn');
     if (pb) pb.addEventListener('click', () => this.pause());
     UI.showLobby();
+    if (typeof Cloud !== 'undefined') {
+      // cloud save: the cloud copy may replace SAVE only while the menus show, never during a match
+      Cloud.canSwap = () => !this.match && UI.canInterrupt();
+      Cloud.onAdopt = () => { this.applySettings(SAVE.settings); UI.refresh(); };
+      Cloud.start();
+    }
     if (pend) setTimeout(() => UI.toast(pend.result ? 'Your last match was recorded.' : 'You left your last match: it counted as a loss.'), 600);
     if (typeof Music !== 'undefined') Music.play('menu');
     this.frame = this.frame.bind(this);
@@ -246,6 +252,7 @@ window.__BS = {
   // friendly battles: snapshot sizes on the host, prediction error on the guest
   net: () => { const m = Game.match; return !m ? null : m.sync ? Object.assign({ role: 'host', rtt: m.sync.link.rtt }, m.sync.stats) : m.report ? Object.assign({ role: 'guest', rtt: m.link.rtt }, m.report()) : null; },
   give: (o) => { Object.assign(SAVE, o); saveGame(); UI.refresh(); },
+  cloud: () => (typeof Cloud !== 'undefined' ? Cloud : null),
 };
 
 Game.init();

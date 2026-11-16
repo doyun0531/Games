@@ -71,4 +71,5 @@ function loadGame() {
 
 function saveGame() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch (e) { /* storage full or blocked */ }
+  if (typeof Cloud !== 'undefined') Cloud.touch(); // a signed-in player's save also goes to the cloud (18-savecloud.js)
 }

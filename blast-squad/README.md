@@ -3,7 +3,8 @@
 A 3v3 hero brawler for phones in the style of the popular mobile arena brawlers. Pick a brawler,
 grab gems, kick the ball into the goal or be the last one standing. You play with and against
 AI players built to move, aim and make mistakes like people do. A friend's phone can join you
-online with a room code. It is a single HTML file: no downloads, no ads, no accounts.
+online with a room code. It is a single HTML file: no downloads and no ads. An optional account
+keeps your progress in the cloud, so you can continue on another device.
 
 ![icon](icons/icon-192.png)
 
@@ -162,6 +163,45 @@ How it works:
 - If the connection fails, both phones may be behind strict mobile-carrier networks. Moving one
   or both to Wi-Fi usually fixes it.
 
+## Accounts and cloud save
+
+Progress is always saved in the browser. With an account (**Settings → Account**) it is also saved
+online: log in with the same ID on another phone, tablet or computer and you continue from the same
+trophies, brawlers and coins.
+
+- **Create account** keeps the progress already on the device. An ID is 3-20 letters or digits,
+  the password 6 or more characters. A forgotten password cannot be reset.
+- The save uploads a moment after every match, purchase or reward, and when you leave the game.
+  Coming back to the game downloads anything newer.
+- Two devices can't overwrite each other: every upload names the cloud version it was based on. If
+  both have new progress (one played offline), the game shows the two saves and you pick one.
+- Sound, graphics and button settings stay with each device. Logging out leaves the device with a
+  fresh guest save; the progress stays with the account.
+
+### One-time setup by the site owner (free, about 5 minutes)
+
+A static page can't store accounts by itself, so the game uses a free
+[Supabase](https://supabase.com/) project (through its REST API; no SDK is loaded). Until one is
+connected, the Account screen says accounts are not set up and the game works as before.
+
+1. Sign up at supabase.com (email or GitHub) and create a **New project** (any name, any region;
+   the database password it asks for is not used by the game).
+2. Open **SQL Editor → New query**, paste the whole of `tools/supabase-setup.sql` and press
+   **Run**. It creates two tables and the five functions the game calls. Passwords are stored as
+   bcrypt hashes and the tables themselves are closed to the public key.
+3. Copy two values from **Project Settings**: the **Project URL** (`https://xxxx.supabase.co`,
+   under Data API) and the **Publishable key** (`sb_publishable_...`, under API Keys) into
+   `CLOUD_CONFIG` at the top of `src/js/18-savecloud.js`, run `node blast-squad/build.mjs` and
+   commit. Both values are meant to be public; never put the *secret* key in the game.
+
+A free Supabase project is paused after about a week without any use; open the dashboard and
+press **Restore** if logins stop working after a long break. Accounts and saves are kept.
+
+The same file also supports a Firebase project instead (`apiKey` and `projectId` in
+`CLOUD_CONFIG`; Authentication with email/password plus a Firestore `saves/{uid}` document that
+only its owner may read and write), and when the page is published as a Claude artifact the IDs
+are kept in the artifact's own database.
+
 ## Development
 
 The source lives in `src/` and is bundled into the single-file `index.html`:
@@ -175,6 +215,7 @@ node blast-squad/build.mjs   # bundle src/ -> index.html and stamp sw.js
   - `06-sim.js` and `07-modes.js`: the deterministic 30 Hz simulation and the five modes
   - `08-perceive.js`, `09-mind.js` and `10-motor.js`: the AI players
   - `12-net.js` and `13-sync.js`: friendly battles
+  - `18-save.js` and `18-savecloud.js`: the save, and accounts with cloud save
   - `17-view.js`: the renderer
 - `src/index.template.html`, `src/sw.template.js`: page shell, CSS and offline service worker
 
@@ -189,6 +230,9 @@ node blast-squad/tools/progress-sim.cjs --assert    # matches needed to reach 1,
 NODE_PATH=$(npm root -g) node blast-squad/tools/smoke-test.cjs [shots-dir]   # menus, rewards and a match in every mode
 NODE_PATH=$(npm root -g) node blast-squad/tools/render-test.cjs [shots-dir]  # renderer, every HUD, frame time
 NODE_PATH=$(npm root -g) node blast-squad/tools/input-test.cjs               # touch, keyboard and gamepad controls
+NODE_PATH=$(npm root -g) node blast-squad/tools/cloud-test.cjs               # accounts: two devices, conflicts, offline (fake backend)
+npm install --prefix /tmp/pgl @electric-sql/pglite
+NODE_PATH=$(npm root -g) BS_PGLITE=/tmp/pgl node blast-squad/tools/supabase-test.cjs   # accounts against the real SQL (in-memory Postgres)
 npm install --prefix /tmp/peer peer
 NODE_PATH=$(npm root -g):/tmp/peer/node_modules node blast-squad/tools/net-test.cjs   # two phones, 150 ms lag and 5% loss
 ```
@@ -286,3 +330,16 @@ follow the genre's best-known game.
   않습니다.
 - 두 휴대폰이 직접 연결됩니다. 친구의 연결이 잠깐 끊기면 그동안 AI가 대신 조종합니다.
 - 연결이 안 되면 한쪽 또는 양쪽 휴대폰을 와이파이에 연결해 보세요.
+
+**계정과 클라우드 저장**
+
+**Settings → Account** 에서 아이디(영문/숫자 3~20자)와 비밀번호(6자 이상)로 계정을 만들면 진행
+기록이 온라인에도 저장됩니다. 다른 기기에서 같은 아이디로 로그인하면 트로피, 브롤러, 코인이 그대로
+이어집니다. 계정을 만들 때 그 기기에 있던 기록은 그대로 계정에 올라갑니다. 두 기기의 기록이 서로
+다르면(한쪽이 오프라인에서 플레이한 경우) 어느 쪽을 남길지 물어봅니다. 소리·그래픽·버튼 크기 설정은
+기기마다 따로 유지됩니다. 잊어버린 비밀번호는 재설정할 수 없습니다.
+
+사이트 주인은 처음 한 번 무료 Supabase 프로젝트를 연결해야 합니다(위 "One-time setup" 참고):
+supabase.com 에서 프로젝트를 만들고, SQL Editor 에 `tools/supabase-setup.sql` 전체를 붙여 넣어
+실행한 뒤, Project URL 과 Publishable key 를 `src/js/18-savecloud.js` 의 `CLOUD_CONFIG` 에 넣고
+`node blast-squad/build.mjs` 로 다시 빌드해 커밋하면 됩니다.
