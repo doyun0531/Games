@@ -5,7 +5,7 @@
 // and the bots' skill, and Showdown places the player around the middle.
 // Usage: node blast-squad/tools/progress-sim.cjs [careers=40] [matches=400] [--assert]
 //   checks: 1,000 total trophies after 60-80 matches (median) for the average player, and that
-//   above 1,000 total trophies trophy changes follow the original table.
+//   above 1,000 total trophies trophy changes follow the base table.
 const { load } = require('./load.cjs');
 
 const argv = process.argv.slice(2);
@@ -96,7 +96,7 @@ for (let n = 0; n < CAREERS; n++) {
   const got = CHECK.map(() => null);
   for (let m = 1; m <= MATCHES; m++) {
     const { sum, cfg } = play(c);
-    // above 1,000 total trophies the original table applies (no newbie bonus)
+    // above 1,000 total trophies the base table applies (no newbie bonus)
     if (!sum.newbie && cfg.mode !== 'sd' && sum.outcome === 'win') {
       const t0 = sum.tro - sum.troDelta;
       const expect = c.api.Meta.trophyDelta(cfg.mode, 'win', 0, t0, 5000);
@@ -120,12 +120,12 @@ console.log('brawler unlocks (median match):');
 console.log('  ' + Object.keys(unlockAt).map((k) => `${k} ${med(unlockAt[k]) || 0}`).join(', '));
 const at100 = curr.filter((x) => x.m === 100), atEnd = curr.filter((x) => x.m === MATCHES);
 console.log(`brawlers owned: ${avg(at100.map((x) => x.owned)).toFixed(1)} at 100 matches, ${avg(atEnd.map((x) => x.owned)).toFixed(1)} at ${MATCHES}`);
-console.log(`above 1,000 trophies the original table applies: ${tableOk ? 'yes' : 'NO'}`);
+console.log(`above 1,000 trophies the base table applies: ${tableOk ? 'yes' : 'NO'}`);
 if (ASSERT) {
   const m1000 = med(reach[2]);
   const fails = [];
   if (!(m1000 >= 60 && m1000 <= 80)) fails.push(`1,000 trophies at median match ${m1000} (want 60-80)`);
-  if (!tableOk) fails.push('trophy changes above 1,000 differ from the original table');
+  if (!tableOk) fails.push('trophy changes above 1,000 differ from the base table');
   if (fails.length) { console.log('FAIL: ' + fails.join('; ')); process.exit(1); }
   console.log('PASS');
 }

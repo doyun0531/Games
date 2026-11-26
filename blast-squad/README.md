@@ -132,11 +132,14 @@ way.
 
 ## Progression
 
-- **Trophies per brawler.** Wins and losses follow the original's tables. Showdown pays by
-  placement.
+- **Trophies per brawler.** Gentler than the original's tables, which stopped an average player
+  around 750 trophies. In 3v3 (where a loss at 1,200 cost four wins) the win rate needed to hold
+  steady goes from 33% at 400 trophies to 50% at 1,000 and 57% from 1,200 on. Showdown pays by
+  placement; averaged over the ten places a brawler gains +1.4 at 700 and +0.2 at 1,000 and loses
+  -0.6 from 1,200 on (the original: -4.5).
 - **Faster start.** The original's slow climb to 1,000 trophies is sped up. Below 1,000 total
   trophies, wins pay triple, and a brawler under 100 trophies never loses any. That takes about
-  60-80 matches instead of hundreds. Above 1,000 the original rates apply.
+  60-80 matches instead of hundreds. Above 1,000 the table above applies as it is.
 - **Trophy Road.** Brawler unlocks and resources, denser below 1,000.
 - **Power levels 1-11** cost coins and power points (original costs). Gadgets unlock at 7 and
   star powers at 9.
