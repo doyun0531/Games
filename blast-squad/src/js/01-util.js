@@ -158,8 +158,12 @@ const len2 = (x, y) => x * x + y * y;
 const dist2 = (ax, ay, bx, by) => (bx - ax) * (bx - ax) + (by - ay) * (by - ay);
 
 // A player's contribution to a match, from its stats: picks the star player (06-sim.js) and scales
-// 3v3 trophies by how a player did next to their teammates (19-meta.js).
-function perfScoreOf(s) {
+// 3v3 trophies by how a player did next to their teammates (19-meta.js). Takedowns and staying alive
+// weigh more where they decide the match: Knockout (no respawns: a death can lose the round) and
+// Bounty (a death hands over your stars).
+const PERF_KD = { ko: [8, 3], bounty: [5, 2] }; // mode -> [per kill, per death]; otherwise [3, 0.5]
+function perfScoreOf(s, mode) {
   s = s || {};
-  return (s.kills || 0) * 3 + (s.dmg || 0) / 1000 + (s.heal || 0) / 1500 + (s.gems || 0) * 1.5 + (s.goals || 0) * 5 + (s.stars || 0) * 1.5 - (s.deaths || 0) * 0.5;
+  const kd = PERF_KD[mode] || [3, 0.5];
+  return (s.kills || 0) * kd[0] + (s.dmg || 0) / 1000 + (s.heal || 0) / 1500 + (s.gems || 0) * 1.5 + (s.goals || 0) * 5 + (s.stars || 0) * 1.5 - (s.deaths || 0) * kd[1];
 }

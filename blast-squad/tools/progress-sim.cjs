@@ -107,7 +107,7 @@ for (let n = 0; n < CAREERS; n++) {
       const t0 = sum.tro - sum.troDelta;
       const expect = c.api.Meta.trophyDelta(cfg.mode, 'win', 0, t0, 5000);
       if (expect !== sum.troBase) tableOk = false;
-      if (sum.troDelta > sum.troBase || sum.troDelta < Math.ceil(sum.troBase / 2)) tableOk = false; // performance takes off at most half
+      if (sum.troDelta > Math.ceil(sum.troBase * 1.5) || sum.troDelta < Math.ceil(sum.troBase / 2)) tableOk = false; // performance: half to one and a half
     }
     if (!sum.newbie && cfg.mode !== 'sd' && sum.outcome === 'loss' && (sum.troDelta < sum.troBase || sum.troDelta > Math.ceil(sum.troBase / 2))) tableOk = false;
     if (cfg.mode !== 'sd' && sum.perfTier) PERF[sum.perfTier] = (PERF[sum.perfTier] || 0) + 1;
@@ -129,7 +129,7 @@ console.log('brawler unlocks (median match):');
 console.log('  ' + Object.keys(unlockAt).map((k) => `${k} ${med(unlockAt[k]) || 0}`).join(', '));
 const at100 = curr.filter((x) => x.m === 100), atEnd = curr.filter((x) => x.m === MATCHES);
 console.log(`brawlers owned: ${avg(at100.map((x) => x.owned)).toFixed(1)} at 100 matches, ${avg(atEnd.map((x) => x.owned)).toFixed(1)} at ${MATCHES}`);
-console.log(`above 1,000 trophies the base table applies (performance takes off at most half): ${tableOk ? 'yes' : 'NO'}`);
+console.log(`above 1,000 trophies the base table applies (performance: a win x0.5-1.5, a loss x0.5-1): ${tableOk ? 'yes' : 'NO'}`);
 console.log('3v3 performance adjustments: ' + JSON.stringify(PERF));
 if (ASSERT) {
   const m1000 = med(reach[2]);

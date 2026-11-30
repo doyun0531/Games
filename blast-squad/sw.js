@@ -1,6 +1,6 @@
 // Service worker: caches the game so it launches and plays with no internet connection.
 // Friend battles still need a connection; everything else works offline.
-const CACHE = 'blast-squad-90deae48bbcc';
+const CACHE = 'blast-squad-e8ef84d8bf2a';
 const ASSETS = [
   './',
   './index.html',

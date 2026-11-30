@@ -137,13 +137,18 @@ way.
   placement; averaged over the ten places a brawler gains +1.4 at 700 and +0.2 at 1,000 and loses
   -0.6 from 1,200 on (the original: -4.5).
 - **3v3 trophies follow how you played.** Your performance score (kills, damage, healing, gems,
-  goals, bounty stars; the score that picks the star player) is compared with your teammates', each
-  measured against what that brawler usually scores in that mode (so tanks and assassins are not
-  judged like throwers). Well ahead of your team: a loss costs a half (1.4x the team average) or a
-  quarter (1.1x) less. Well behind it: a win pays a half (under 0.5x) or a quarter (under 0.8x)
-  less. It never adds to a win or a loss, never applies to a player who left, and the result screen
-  says when it did ("Great game: -2 instead of -5"). Over thousands of bot matches about a quarter
-  of wins and a third of losses are changed, evenly across brawlers (`tools/perf-norm.cjs`).
+  goals, bounty stars, minus deaths; the score that picks the star player) is compared with your
+  teammates'. Takedowns and deaths weigh most in Knockout (+8 / -3) and Bounty (+5 / -2). Each
+  score is partly measured against what that brawler usually scores in that mode (about half the
+  gap, so tanks and assassins are not judged like throwers, yet more takedowns still show). The
+  result screen shows the figure ("Your play: 1.3x team avg"). Well ahead of your team: a win pays
+  a quarter more (1.4x the team average) or a half more (1.8x), and a loss costs a half (1.4x) or a quarter (1.1x) less. Well
+  behind it: a win pays a half (under 0.5x) or a quarter (under 0.8x) less. A loss never costs more
+  than the table, the adjustment never applies to a player who left, and the result screen
+  says when it did ("Great game: -2 instead of -5"). In bot matches about 14% of wins pay more and
+  30% less (on average a win pays 94% of the table), and 39% of losses cost less (86% on average);
+  tanks and assassins are judged somewhat more strictly than throwers and healers
+  (`tools/perf-norm.cjs`).
 - **Star player count** on the lobby profile and on each brawler's screen.
 - **Faster start.** The original's slow climb to 1,000 trophies is sped up. Below 1,000 total
   trophies, wins pay triple, and a brawler under 100 trophies never loses any. That takes about
@@ -338,12 +343,14 @@ follow the genre's best-known game.
   트로피가 3배이고, 100 트로피 미만인 브롤러는 트로피를 잃지 않습니다. 평균 60~80판이면 1,000에
   도달합니다.
 - 1,000 트로피부터는 3배 보너스가 없어집니다.
-- 팀 게임은 **개인 성적에 따라 트로피가 달라집니다**. 처치, 피해, 회복, 젬, 골, 바운티 별로 계산한
-  점수(스타 플레이어를 뽑는 점수)를 팀원과 비교합니다. 브롤러마다 평소 점수가 다르기 때문에(탱커는
-  피해량이 적게 나옴) 각자 그 모드에서의 평소 점수를 기준으로 비교합니다. 팀 평균보다 훨씬 잘하면 져도
-  덜 깎이고(1.4배 이상: 절반, 1.1배 이상: 4분의 1 덜), 훨씬 못하면 이겨도 덜 받습니다(0.5배 미만:
-  절반, 0.8배 미만: 4분의 1 덜). 원래보다 더 주거나 더 깎지는 않고, 매치 중에 나가면 적용되지 않습니다.
-  적용되면 결과 화면에 "Great game: -2 instead of -5"처럼 표시됩니다.
+- 팀 게임은 **개인 성적에 따라 트로피가 달라집니다**. 처치, 피해, 회복, 젬, 골, 바운티 별에서 데스를
+  뺀 점수(스타 플레이어를 뽑는 점수)를 팀원과 비교합니다. 녹아웃은 처치 +8·데스 −3, 바운티는 처치
+  +5·데스 −2로 킬과 데스 비중이 큽니다. 브롤러마다 평소 점수가 달라서(탱커는 피해량이 적게 나옴) 그
+  차이의 절반 정도를 보정합니다. 결과 화면에 "Your play: 1.3× team avg"처럼 내 점수가 표시됩니다.
+  팀 평균보다 훨씬 잘하면 이긴 판은 더 받고(1.4배 이상: 4분의 1 더, 1.8배 이상: 절반 더) 진 판은
+  덜 깎입니다(1.4배 이상: 절반, 1.1배 이상: 4분의 1 덜). 훨씬 못하면 이겨도 덜 받습니다(0.5배 미만:
+  절반, 0.8배 미만: 4분의 1 덜). 진 판에서 원래보다 더 깎이는 일은 없고, 매치 중에 나가면 적용되지
+  않습니다. 적용되면 결과 화면에 "Great game: -2 instead of -5"처럼 표시됩니다.
 - 로비 프로필과 각 브롤러 화면에 **스타 플레이어 횟수**가 표시됩니다.
 - 지면 깎이는 트로피는 원작보다 적습니다. 원작은 높은 구간에서 한 번 지면 여러 판 이긴 만큼
   깎여서, 보통 실력이면 브롤러가 750 트로피 근처에서 멈췄습니다.

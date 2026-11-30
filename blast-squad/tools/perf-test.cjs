@@ -50,8 +50,14 @@ const check = (cond, m) => (cond ? ok(m) : fail(m));
   check(r.base === 8 && r.delta === 4 && r.tier === 'low', `little help in a win: +${r.delta} instead of +${r.base}`);
   r = await run({ win: true, me: 1.5, mate: 2.5 }); // 1.5 / 2.17 = 0.69
   check(r.delta === 6 && r.tier === 'fair', `a quiet game in a win: +${r.delta}`);
-  r = await run({ win: true, me: 6, mate: 1 });
-  check(r.delta === 8 && r.tier === '', 'a big game in a win: still +8, never more');
+  r = await run({ win: true, me: 6, mate: 1 }); // 6 / 2.67 = 2.25
+  check(r.delta === 12 && r.tier === 'carry', `carrying the team in a win: +${r.delta} instead of +8`);
+  r = await run({ win: true, me: 3, mate: 1.5 }); // 3 / 2 = 1.5
+  check(r.delta === 10 && r.tier === 'great', `a great game in a win: +${r.delta}`);
+  r = await run({ win: true, me: 2.2, mate: 2 }); // 1.06
+  check(r.delta === 8 && r.tier === '', 'an average game in a win: +8');
+  r = await run({ win: false, me: 12, mate: 0.5 });
+  check(r.delta === -2 && r.tier === 'great', 'a loss never pays: at best half the loss');
   r = await run({ win: false, me: 0, mate: 0 });
   check(r.delta === -5 && r.tier === '', 'a match where nobody did anything is not judged');
   r = await run({ win: false, me: 6, mate: 1, abandoned: true });
@@ -61,6 +67,20 @@ const check = (cond, m) => (cond ? ok(m) : fail(m));
   r = await run({ win: false, me: 2, mate: 1.5, tro: 160 }); // -2 x 0.75 = -1.5 -> -1
   check(r.delta === -1, `a quarter off -2 is -1: ${r.delta}`);
 
+  // the reported Knockout case: Sizzle 2 kills 2 deaths, teammates 1/2 and 0/2 (more kills, more damage)
+  const ko = await page.evaluate(() => {
+    const M = window.__BS.Meta;
+    const cfg = { mode: 'ko', slots: [{ team: 0, bk: 'sizzle' }, { team: 0, bk: 'volt' }, { team: 0, bk: 'nova' }, { team: 1, bk: 'nova' }] };
+    const st = (kills, deaths, dmg) => ({ kills, deaths, dmg });
+    // teammates' damage: about what those brawlers usually deal in Knockout
+    for (const [mates, dmg] of [[['volt', 'nova'], [15000, 10000]], [['brick', 'shade'], [10000, 6000]], [['pip', 'gizmo'], [22000, 18000]]]) {
+      cfg.slots[1].bk = mates[0]; cfg.slots[2].bk = mates[1];
+      const p = M.teamPerf(cfg, { stats: [st(2, 2, 20000), st(1, 2, dmg[0]), st(0, 2, dmg[1]), st(3, 0, 20000)] }, 0);
+      if (p < 1.1) return mates.join('+') + ' ' + p.toFixed(2);
+    }
+    return '';
+  });
+  check(!ko, 'Knockout: 2 kills against 1 and 0 eases the loss on Sizzle with any teammates ' + ko);
   // the norm: a tank that scores half of what a thrower scores did as well as its usual share
   const fair = await page.evaluate(() => {
     const M = window.__BS.Meta;

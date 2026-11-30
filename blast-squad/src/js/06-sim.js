@@ -1699,7 +1699,7 @@ class Sim {
     this.ev(EV.END);
   }
 
-  perfScore(b) { return perfScoreOf(b.st); }
+  perfScore(b) { return perfScoreOf(b.st, this.modeKey); }
 
   // Best performer of the winning team (of everyone on a draw or in Showdown).
   mvpOf(winner) {

@@ -590,9 +590,11 @@ const UI = (() => {
       if (summary.dropEarned) chips.push(`<span class="chip o" style="color:#ffd23f">Daily win drop! (${summary.dailyWins}/${summary.dailyWinMax})</span>`);
       for (const q of summary.questsDone || []) chips.push(`<span class="chip o" style="color:#7be56f">Quest done: ${esc(q)}</span>`);
       if (summary.roadReady) chips.push(`<span class="chip o" style="color:#ffd23f">Trophy Road reward ready!</span>`);
+      // 3v3: how you played next to your team (the figure trophies follow)
+      if (cfg.mode !== MODE.SHOWDOWN && summary.perf != null && summary.outcome !== 'draw') chips.push(`<span class="chip o" title="Your score (takedowns, damage, healing, objectives) next to your team's average, measured against what your brawler usually scores">Your play: ${summary.perf.toFixed(1)}× team avg</span>`);
       if (summary.perfTier) {
         // 3v3 trophies scaled by how you did next to your team
-        const t = { great: ['Great game', '#7be56f'], good: ['Good game', '#7be56f'], fair: ['Quiet game', '#ffb84d'], low: ['Low impact', '#ffb84d'] }[summary.perfTier];
+        const t = { carry: ['Carried the team', '#7be56f'], great: ['Great game', '#7be56f'], good: ['Good game', '#7be56f'], fair: ['Quiet game', '#ffb84d'], low: ['Low impact', '#ffb84d'] }[summary.perfTier];
         const base = summary.troBase;
         chips.push(`<span class="chip o" style="color:${t[1]}">${t[0]}: ${base > 0 ? '+' : ''}${summary.troDelta} instead of ${base > 0 ? '+' : ''}${base}</span>`);
       }
