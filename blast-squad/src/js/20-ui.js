@@ -141,7 +141,7 @@ const UI = (() => {
     const L = el('lobby');
     L.innerHTML = `
       <div class="top">
-        <button class="prof" data-go="settings">${pcv(s.icon, 2.2)}<div><div class="nm o">${esc(s.name)}${cloudBadge()}</div><div class="tt o"><i class="troi"></i> ${fmtNum(total)}</div></div></button>
+        <button class="prof" data-go="settings">${pcv(s.icon, 2.2)}<div><div class="nm o">${esc(s.name)}${cloudBadge()}</div><div class="tt o"><i class="troi"></i> ${fmtNum(total)}${s.stats.mvps ? ` <span title="Times you were the star player" style="color:#ffd23f;margin-left:.35em">★ ${fmtNum(s.stats.mvps)}</span>` : ''}</div></div></button>
         <button class="road-mini ${rs.ready ? 'dot' : ''}" data-go="road" style="position:relative"><div class="lab o"><span>Trophy Road</span><span>${next ? '<i class="troi"></i> ' + next.t : 'Max'}</span></div><div class="bar"><i style="width:${pct}%"></i></div></button>
         ${curHtml()}
       </div>
@@ -195,7 +195,7 @@ const UI = (() => {
   const PANELS = {
     events() {
       const evs = Meta.events(Date.now());
-      const body = `<div class="offers">${evs.map((ev, i) => `<button class="evc" data-ev="${i}" style="width:15em${ev.ready ? '' : ';filter:grayscale(.8) brightness(.7)'}">${eventCard(ev)}<div class="eb" style="font-size:.7em;font-family:system-ui,sans-serif;font-weight:700">${esc(MODE_INFO[ev.mode].short)}</div></button>`).join('')}</div>`;
+      const body = `<div class="offers" style="align-items:flex-start">${evs.map((ev, i) => `<button class="evc" data-ev="${i}" style="width:15em${ev.ready ? '' : ';filter:grayscale(.8) brightness(.7)'}">${eventCard(ev)}<div class="eb" style="font-size:.7em;font-family:system-ui,sans-serif;font-weight:700">${esc(MODE_INFO[ev.mode].short)}</div></button>`).join('')}</div>`;
       const P = panel('Events', body);
       bind(P, '[data-ev]', (b) => {
         const ev = evs[+b.dataset.ev];
@@ -250,7 +250,7 @@ const UI = (() => {
       }
       const body = `<div class="det">
         <div class="lft">${pcv(bk, 12)}<div class="o" style="font-size:1.3em">${esc(D.name)}</div><div class="pill o" style="color:${RAR_COL(D.rarity)}">${esc(RARITY[D.rarity].name)} · ${esc(ROLES[D.role])}</div>
-          ${o ? `<div class="pill o"><i class="troi"></i> ${st.tro} (best ${st.best})</div>` : ''}</div>
+          ${o ? `<div class="pill o"><i class="troi"></i> ${st.tro} (best ${st.best})</div><div class="pill o" style="color:#ffd23f">★ Star player ${fmtNum(st.mvps | 0)}×</div>` : ''}</div>
         <div class="rgt">
           <div class="card" style="font-family:system-ui,sans-serif;font-weight:700;font-size:.8em">${esc(D.desc)}</div>
           <div class="stats">${ss ? stat('POWER', lv) + stat('HEALTH', fmtNum(ss.hp)) + stat('DAMAGE', fmtNum(ss.dmg) + (ss.n > 1 ? ' ×' + ss.n : '')) + stat('RANGE', esc(ss.rangeName || ss.range)) + stat('RELOAD', esc(ss.reloadName || ss.reload)) + stat('SPEED', esc(ss.speedName || ss.speed)) + stat('SUPER', fmtNum(ss.supDmg)) + stat('RARITY', esc(RARITY[D.rarity].name)) : ''}</div>
@@ -583,7 +583,13 @@ const UI = (() => {
       if (summary.dropEarned) chips.push(`<span class="chip o" style="color:#ffd23f">Daily win drop! (${summary.dailyWins}/${summary.dailyWinMax})</span>`);
       for (const q of summary.questsDone || []) chips.push(`<span class="chip o" style="color:#7be56f">Quest done: ${esc(q)}</span>`);
       if (summary.roadReady) chips.push(`<span class="chip o" style="color:#ffd23f">Trophy Road reward ready!</span>`);
-      if (summary.mvp) chips.push('<span class="chip o" style="color:#ffd23f">You were the star player!</span>');
+      if (summary.perfTier) {
+        // 3v3 trophies scaled by how you did next to your team
+        const t = { great: ['Great game', '#7be56f'], good: ['Good game', '#7be56f'], fair: ['Quiet game', '#ffb84d'], low: ['Low impact', '#ffb84d'] }[summary.perfTier];
+        const base = summary.troBase;
+        chips.push(`<span class="chip o" style="color:${t[1]}">${t[0]}: ${base > 0 ? '+' : ''}${summary.troDelta} instead of ${base > 0 ? '+' : ''}${base}</span>`);
+      }
+      if (summary.mvp) chips.push(`<span class="chip o" style="color:#ffd23f">You were the star player! (★ ${fmtNum(S().stats.mvps)})</span>`);
     }
     // the final score, your team first (gems, goals, rounds or stars)
     const unit = { gem: 'gems', ball: 'goals', ko: 'rounds', bounty: 'stars' }[cfg.mode];

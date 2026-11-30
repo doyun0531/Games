@@ -15,7 +15,7 @@ const CLOUD_CONFIG = {
   apiKey: '', // Firebase console -> Project settings -> General -> Web API key
   projectId: '', // Firebase console -> Project settings -> General -> Project ID
 };
-// (window.BLAST_CLOUD = { supabaseUrl, supabaseKey, apiKey, projectId, ... } overrides it; tests use that.)
+// (window.BLAST_CLOUD = { supabaseUrl, supabaseKey, apiKey, projectId, ... } replaces it; tests use that.)
 //
 // Hosted as a Claude artifact (a claude.ai link) the page cannot reach Firebase. There the accounts
 // live in the artifact's own database, inside the private area of whoever is signed in to Claude
@@ -71,11 +71,13 @@ const Cloud = (() => {
 
   const cfg = () => {
     const o = (typeof window !== 'undefined' && window.BLAST_CLOUD) || {};
+    // an override replaces CLOUD_CONFIG as a whole (tests pick one backend that way)
+    const base = typeof window !== 'undefined' && window.BLAST_CLOUD ? {} : CLOUD_CONFIG;
     return {
-      supabaseUrl: String(o.supabaseUrl || CLOUD_CONFIG.supabaseUrl || '').trim().replace(/\/+$/, ''),
-      supabaseKey: String(o.supabaseKey || CLOUD_CONFIG.supabaseKey || '').trim(),
-      apiKey: o.apiKey || CLOUD_CONFIG.apiKey,
-      projectId: o.projectId || CLOUD_CONFIG.projectId,
+      supabaseUrl: String(o.supabaseUrl || base.supabaseUrl || '').trim().replace(/\/+$/, ''),
+      supabaseKey: String(o.supabaseKey || base.supabaseKey || '').trim(),
+      apiKey: o.apiKey || base.apiKey,
+      projectId: o.projectId || base.projectId,
       authUrl: o.authUrl || 'https://identitytoolkit.googleapis.com/v1/',
       tokenUrl: o.tokenUrl || 'https://securetoken.googleapis.com/v1/token',
       storeUrl: o.storeUrl || 'https://firestore.googleapis.com/v1/',

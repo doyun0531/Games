@@ -58,7 +58,7 @@ const ok = (m) => console.log('ok - ' + m);
   for (const mode of modes) {
     const started = await page.evaluate((mode) => {
       const M = window.__BS.Meta, evs = M.events(Date.now());
-      // Knockout and Bounty share a rotating slot: play the one that is off rotation through its slot
+      // every mode has its own slot; this fallback only matters for a mode without a map
       let ev = evs.find((e) => e.mode === mode && e.ready);
       if (!ev) { const slot = evs.find((e) => e.ready && (e.mode === 'ko' || e.mode === 'bounty')); if (slot && M.mapsFor(mode).length) ev = Object.assign({}, slot, { mode, map: M.mapsFor(mode)[0] }); }
       if (!ev) return false;

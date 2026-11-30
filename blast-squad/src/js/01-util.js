@@ -156,3 +156,10 @@ const angDiff = (a, b) => wrapAng(b - a); // signed shortest turn from a to b
 const angTo = (ax, ay, bx, by) => Math.atan2(by - ay, bx - ax);
 const len2 = (x, y) => x * x + y * y;
 const dist2 = (ax, ay, bx, by) => (bx - ax) * (bx - ax) + (by - ay) * (by - ay);
+
+// A player's contribution to a match, from its stats: picks the star player (06-sim.js) and scales
+// 3v3 trophies by how a player did next to their teammates (19-meta.js).
+function perfScoreOf(s) {
+  s = s || {};
+  return (s.kills || 0) * 3 + (s.dmg || 0) / 1000 + (s.heal || 0) / 1500 + (s.gems || 0) * 1.5 + (s.goals || 0) * 5 + (s.stars || 0) * 1.5 - (s.deaths || 0) * 0.5;
+}

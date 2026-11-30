@@ -1699,10 +1699,7 @@ class Sim {
     this.ev(EV.END);
   }
 
-  perfScore(b) {
-    const s = b.st;
-    return s.kills * 3 + s.dmg / 1000 + s.heal / 1500 + s.gems * 1.5 + s.goals * 5 + s.stars * 1.5 - s.deaths * 0.5;
-  }
+  perfScore(b) { return perfScoreOf(b.st); }
 
   // Best performer of the winning team (of everyone on a draw or in Showdown).
   mvpOf(winner) {

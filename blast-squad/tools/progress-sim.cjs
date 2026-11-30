@@ -29,7 +29,7 @@ function makeCareer(seed) {
       localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } },
     },
   });
-  // every mode gets a map so all four event slots are playable in the simulation
+  // every mode gets a map so all five event slots are playable in the simulation
   const base = Object.keys(api.MAPS)[0];
   for (const m of ['sd', 'ball', 'ko', 'bounty']) {
     if (!Object.keys(api.MAPS).some((k) => api.MAPS[k].modes.includes(m))) api.MAPS['sim_' + m] = Object.assign({}, api.MAPS[base], { modes: [m] });
@@ -50,8 +50,13 @@ function play(c) {
   const cfg = Meta.matchCfg(ev, bk, c.now());
   const me = cfg.slots[0];
   const result = { winner: -1, rank: [], mvp: -1, stats: cfg.slots.map(() => ({ kills: 0, deaths: 0, dmg: 0, heal: 0, gems: 0, goals: 0, stars: 0 })) };
-  const st = result.stats[0];
-  st.kills = Math.floor(rnd() * 6); st.deaths = Math.floor(rnd() * 5); st.dmg = 8000 + rnd() * 30000; st.heal = rnd() * 6000; st.gems = Math.floor(rnd() * 8); st.goals = rnd() < 0.3 ? 1 : 0;
+  // everyone gets stats from the same spread, so the player is sometimes the best of the team and
+  // sometimes the worst (3v3 trophies follow that)
+  // (scaled by what each brawler usually scores, as real matches are)
+  result.stats.forEach((st, i) => {
+    const n = (Meta.PERF_NORM[cfg.mode] || {})[cfg.slots[i].bk] || 1;
+    st.kills = Math.round(rnd() * 6 * n); st.deaths = Math.floor(rnd() * 5); st.dmg = (8000 + rnd() * 30000) * n; st.heal = rnd() * 6000 * n; st.gems = Math.round(rnd() * 8 * n); st.goals = rnd() < 0.3 * n ? 1 : 0;
+  });
   if (cfg.mode === 'sd') {
     const lvlEdge = (me.lvl - avg(cfg.slots.slice(1).map((s) => s.lvl))) * 0.6;
     const rank = Math.max(1, Math.min(10, Math.round(4.6 - lvlEdge + (rnd() - 0.5) * 6)));
@@ -91,6 +96,7 @@ const reach = CHECK.map(() => []);
 const unlockAt = {};
 const curr = [];
 let tableOk = true;
+const PERF = {};
 for (let n = 0; n < CAREERS; n++) {
   const c = makeCareer(1000 + n * 7919);
   const got = CHECK.map(() => null);
@@ -100,8 +106,11 @@ for (let n = 0; n < CAREERS; n++) {
     if (!sum.newbie && cfg.mode !== 'sd' && sum.outcome === 'win') {
       const t0 = sum.tro - sum.troDelta;
       const expect = c.api.Meta.trophyDelta(cfg.mode, 'win', 0, t0, 5000);
-      if (expect !== sum.troDelta) tableOk = false;
+      if (expect !== sum.troBase) tableOk = false;
+      if (sum.troDelta > sum.troBase || sum.troDelta < Math.ceil(sum.troBase / 2)) tableOk = false; // performance takes off at most half
     }
+    if (!sum.newbie && cfg.mode !== 'sd' && sum.outcome === 'loss' && (sum.troDelta < sum.troBase || sum.troDelta > Math.ceil(sum.troBase / 2))) tableOk = false;
+    if (cfg.mode !== 'sd' && sum.perfTier) PERF[sum.perfTier] = (PERF[sum.perfTier] || 0) + 1;
     const total = sum.totalAfter;
     CHECK.forEach((t, i) => { if (got[i] == null && total >= t) got[i] = m; });
     for (const k of c.api.BRAWLER_KEYS) if (c.api.Meta.owned(k)) { (unlockAt[k] = unlockAt[k] || []); if (!unlockAt[k][n]) unlockAt[k][n] = m; }
@@ -120,7 +129,8 @@ console.log('brawler unlocks (median match):');
 console.log('  ' + Object.keys(unlockAt).map((k) => `${k} ${med(unlockAt[k]) || 0}`).join(', '));
 const at100 = curr.filter((x) => x.m === 100), atEnd = curr.filter((x) => x.m === MATCHES);
 console.log(`brawlers owned: ${avg(at100.map((x) => x.owned)).toFixed(1)} at 100 matches, ${avg(atEnd.map((x) => x.owned)).toFixed(1)} at ${MATCHES}`);
-console.log(`above 1,000 trophies the base table applies: ${tableOk ? 'yes' : 'NO'}`);
+console.log(`above 1,000 trophies the base table applies (performance takes off at most half): ${tableOk ? 'yes' : 'NO'}`);
+console.log('3v3 performance adjustments: ' + JSON.stringify(PERF));
 if (ASSERT) {
   const m1000 = med(reach[2]);
   const fails = [];

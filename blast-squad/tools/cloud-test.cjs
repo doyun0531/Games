@@ -75,7 +75,7 @@ async function backend(ctx, dev) {
   const device = async (name, configured) => {
     const dev = { name, offline: false, revoked: false };
     const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
-    if (configured !== false) await ctx.addInitScript(() => { window.BLAST_CLOUD = { apiKey: 'test-key', projectId: 'test-project' }; });
+    await ctx.addInitScript((on) => { window.BLAST_CLOUD = on ? { apiKey: 'test-key', projectId: 'test-project' } : {}; }, configured !== false); // Firebase only (the built-in Supabase project is replaced)
     await backend(ctx, dev);
     const page = await ctx.newPage();
     page.on('pageerror', (e) => fail(name + ' page error: ' + e.message));

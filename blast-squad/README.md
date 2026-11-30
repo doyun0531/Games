@@ -54,9 +54,8 @@ phone layout; Settings has a left-handed layout and the button size (S to XL).
 | **Knockout** | 3v3 | Best of 3 rounds with no respawns. Poison closes in if a round drags on. |
 | **Bounty** | 3v3 | Everyone wears stars (2, up to 7 for a hot streak). Take someone down to score their stars. First to 20 stars, or the most after 2 minutes, wins. Respawn in 3 s. |
 
-There are 11 maps, at least 2 per mode. The event list shows 4 slots on a timer, like the
-original: Gem Rush, Showdown and Blast Ball, plus a slot that alternates between Knockout and
-Bounty every 4 hours.
+There are 11 maps, at least 2 per mode. The event list has one slot per mode (5 slots), so every
+mode can always be played; each slot's map changes every 4 hours, the slots at different times.
 
 ## Brawlers
 
@@ -137,13 +136,24 @@ way.
   steady goes from 33% at 400 trophies to 50% at 1,000 and 57% from 1,200 on. Showdown pays by
   placement; averaged over the ten places a brawler gains +1.4 at 700 and +0.2 at 1,000 and loses
   -0.6 from 1,200 on (the original: -4.5).
+- **3v3 trophies follow how you played.** Your performance score (kills, damage, healing, gems,
+  goals, bounty stars; the score that picks the star player) is compared with your teammates', each
+  measured against what that brawler usually scores in that mode (so tanks and assassins are not
+  judged like throwers). Well ahead of your team: a loss costs a half (1.4x the team average) or a
+  quarter (1.1x) less. Well behind it: a win pays a half (under 0.5x) or a quarter (under 0.8x)
+  less. It never adds to a win or a loss, never applies to a player who left, and the result screen
+  says when it did ("Great game: -2 instead of -5"). Over thousands of bot matches about a quarter
+  of wins and a third of losses are changed, evenly across brawlers (`tools/perf-norm.cjs`).
+- **Star player count** on the lobby profile and on each brawler's screen.
 - **Faster start.** The original's slow climb to 1,000 trophies is sped up. Below 1,000 total
   trophies, wins pay triple, and a brawler under 100 trophies never loses any. That takes about
   60-80 matches instead of hundreds. Above 1,000 the table above applies as it is.
-- **Trophy Road.** Brawler unlocks and resources, denser below 1,000.
+- **Trophy Road** up to 30,000 total trophies. Brawler unlocks and resources, denser below
+  1,000; past 10,000 a step every 500 with larger rewards and a legendary drop every 2,500.
 - **Power levels 1-11** cost coins and power points (original costs). Gadgets unlock at 7 and
   star powers at 9.
-- **Free pass.** 50 tiers fed by match XP and quests, then bonus drops.
+- **Free pass.** 100 tiers fed by match XP and quests (tiers 51-100 pay about twice as much, with
+  legendary drops at 50, 75 and 100), then a bonus drop every 1,000 XP.
 - **Starr-style drops.** Reward rolls that can upgrade in rarity, from the first 5 wins each
   day, the road and the pass.
 - **Daily quests and a shop** with daily offers.
@@ -233,6 +243,7 @@ node blast-squad/tools/progress-sim.cjs --assert    # matches needed to reach 1,
 NODE_PATH=$(npm root -g) node blast-squad/tools/smoke-test.cjs [shots-dir]   # menus, rewards and a match in every mode
 NODE_PATH=$(npm root -g) node blast-squad/tools/render-test.cjs [shots-dir]  # renderer, every HUD, frame time
 NODE_PATH=$(npm root -g) node blast-squad/tools/input-test.cjs               # touch, keyboard and gamepad controls
+NODE_PATH=$(npm root -g) node blast-squad/tools/perf-test.cjs                # 3v3 trophies by performance, star player count
 NODE_PATH=$(npm root -g) node blast-squad/tools/cloud-test.cjs               # accounts: two devices, conflicts, offline (fake backend)
 npm install --prefix /tmp/pgl @electric-sql/pglite
 NODE_PATH=$(npm root -g) BS_PGLITE=/tmp/pgl node blast-squad/tools/supabase-test.cjs   # accounts against the real SQL (in-memory Postgres)
@@ -318,12 +329,28 @@ follow the genre's best-known game.
 
 **성장**
 
+- 이벤트는 모드마다 한 칸씩 5칸이라 다섯 모드를 언제든 고를 수 있습니다. 맵은 칸마다 4시간마다 바뀝니다.
+- 트로피 로드는 총 30,000 트로피까지, 무료 패스는 100티어까지 있습니다. 패스 51~100티어는 보상이
+  약 2배이고, 100티어 이후에는 1,000 XP마다 보너스 드롭이 나옵니다.
 - 브롤러별 트로피, 트로피 로드, 파워 레벨 1~11, 무료 패스, 스타 드롭 방식의 보상, 일일 퀘스트와
   상점이 있습니다.
 - 원작에서 오래 걸리는 **1,000 트로피까지만 빠르게** 했습니다. 총 트로피 1,000 미만에서는 승리
   트로피가 3배이고, 100 트로피 미만인 브롤러는 트로피를 잃지 않습니다. 평균 60~80판이면 1,000에
   도달합니다.
-- 1,000 트로피부터는 원작과 같은 속도입니다.
+- 1,000 트로피부터는 3배 보너스가 없어집니다.
+- 팀 게임은 **개인 성적에 따라 트로피가 달라집니다**. 처치, 피해, 회복, 젬, 골, 바운티 별로 계산한
+  점수(스타 플레이어를 뽑는 점수)를 팀원과 비교합니다. 브롤러마다 평소 점수가 다르기 때문에(탱커는
+  피해량이 적게 나옴) 각자 그 모드에서의 평소 점수를 기준으로 비교합니다. 팀 평균보다 훨씬 잘하면 져도
+  덜 깎이고(1.4배 이상: 절반, 1.1배 이상: 4분의 1 덜), 훨씬 못하면 이겨도 덜 받습니다(0.5배 미만:
+  절반, 0.8배 미만: 4분의 1 덜). 원래보다 더 주거나 더 깎지는 않고, 매치 중에 나가면 적용되지 않습니다.
+  적용되면 결과 화면에 "Great game: -2 instead of -5"처럼 표시됩니다.
+- 로비 프로필과 각 브롤러 화면에 **스타 플레이어 횟수**가 표시됩니다.
+- 지면 깎이는 트로피는 원작보다 적습니다. 원작은 높은 구간에서 한 번 지면 여러 판 이긴 만큼
+  깎여서, 보통 실력이면 브롤러가 750 트로피 근처에서 멈췄습니다.
+  - 팀 게임: 트로피를 유지하는 데 필요한 승률이 400 트로피에서 33%, 1,000에서 50%, 1,200
+    이상에서 57%입니다. 예를 들어 1,200 이상이면 승리 +6, 패배 −8입니다(원작 +3, −12).
+  - Showdown: 낮은 등수에서 덜 깎이고 높은 구간의 상위 등수 보상이 조금 늘었습니다. 1,200
+    이상에서 1등 +8, 10등 −7입니다(원작 +5, −13).
 
 **친구 대전 (온라인)**
 

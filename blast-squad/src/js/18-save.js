@@ -8,7 +8,7 @@ let SAVE = null;
 
 // Per-brawler progress. gad/star: owned flags per gadget / star power; gadget/star: equipped index
 // (-1 = none equipped).
-const newBrawlerState = () => ({ tro: 0, best: 0, lvl: 1, gad: [], st: [], gadget: -1, star: -1, games: 0, wins: 0 });
+const newBrawlerState = () => ({ tro: 0, best: 0, lvl: 1, gad: [], st: [], gadget: -1, star: -1, games: 0, wins: 0, mvps: 0 });
 
 function defaultSave() {
   return {
@@ -24,7 +24,7 @@ function defaultSave() {
     ev: 0, // selected event slot
     road: 0, // Trophy Road nodes claimed (ROAD index)
     hiTotal: 0, // highest total trophies ever (the road never takes rewards back)
-    pass: { xp: 0, claimed: 0 }, // free pass: tiers claimed in order
+    pass: { xp: 0, claimed: 0, bonus: 0, tiers: 100 }, // free pass: tiers claimed in order; bonus drops claimed past the last tier
     drops: [], // pending drops (rarity floors, '' = random)
     daily: { day: '', wins: 0, quests: [], gift: false, bought: [] },
     stats: { played: 0, wins: 0, losses: 0, draws: 0, sdWins: 0, kills: 0, deaths: 0, mvps: 0, streak: 0, bestStreak: 0 },
@@ -44,6 +44,8 @@ function loadGame() {
       SAVE = Object.assign(d0, d);
       SAVE.v = SAVE_VERSION;
       SAVE.pass = Object.assign(defaultSave().pass, d.pass || {});
+      // the pass grew from 50 to 100 tiers: bonus drops are counted from the new last tier
+      if (!(d.pass && d.pass.tiers >= 100)) { SAVE.pass.bonus = 0; SAVE.pass.tiers = 100; }
       SAVE.daily = Object.assign(defaultSave().daily, d.daily || {});
       SAVE.stats = Object.assign(defaultSave().stats, d.stats || {});
       SAVE.settings = Object.assign(defaultSave().settings, d.settings || {});

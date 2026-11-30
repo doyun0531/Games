@@ -109,6 +109,7 @@ function workerMain() {
         out.rank = job.mode === 'sd' ? r.rank : null;
         // per slot: damage to brawlers, kills, deaths, healing, damage by attack / super / gadget
         out.st = r.stats.map((s, k) => [s.dmg, s.kills, s.deaths, s.heal, sim.dmgBy[k * 4 + 1], sim.dmgBy[k * 4 + 2], sim.dmgBy[k * 4 + 3]]);
+        out.obj = r.stats.map((s) => [s.gems | 0, s.goals | 0, s.stars | 0]); // objective stats (gems, goals, bounty stars)
         for (const row of out.st) if (!row.every(fin)) out.nan = 'result stats ' + JSON.stringify(out.st);
         if (!out.score.every(fin)) out.nan = 'result score ' + JSON.stringify(out.score);
       }

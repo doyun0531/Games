@@ -59,19 +59,31 @@ const Meta = (() => {
     const k = (t / 250) % 4;
     ROAD.push(R(t, k === 0 ? { type: 'drop', rarity: 'mythic' } : k === 1 ? { type: 'coins', n: 1000 } : k === 2 ? { type: 'pp', n: 500 } : { type: 'credits', n: 200 }));
   }
+  // past 10,000 (every brawler well into the climb): a step every 500 up to 30,000, larger rewards,
+  // and a legendary drop every 2,500
+  for (let t = 10500; t <= 30000; t += 500) {
+    const k = (t / 500) % 4;
+    ROAD.push(R(t, t % 2500 === 0 ? { type: 'drop', rarity: 'legend' } : k === 0 ? { type: 'drop', rarity: 'mythic' } : k === 1 ? { type: 'coins', n: 1500 } : k === 2 ? { type: 'pp', n: 750 } : { type: 'credits', n: 300 }));
+  }
 
-  // ---- free pass: 50 tiers, then a bonus drop every 1,000 XP ----
-  const PASS_TIER_XP = 500;
+  // ---- free pass: 100 tiers, then a bonus drop every 1,000 XP ----
+  // Tiers 51-100 pay about twice what 1-50 do. (Saves from the 50-tier pass are moved over in
+  // loadGame: their bonus drop count starts again, and tiers 51+ open up for the XP already earned.)
+  const PASS_TIER_XP = 500, PASS_TIERS = 100;
   const PASS = [];
   const passCycle = [
     { type: 'coins', n: 100 }, { type: 'pp', n: 50 }, { type: 'drop', rarity: 'rare' }, { type: 'coins', n: 150 },
     { type: 'credits', n: 40 }, { type: 'pp', n: 80 }, { type: 'gems', n: 10 }, { type: 'drop', rarity: 'super' },
   ];
-  for (let i = 0; i < 50; i++) {
-    let r = passCycle[i % passCycle.length];
+  const passCycle2 = [
+    { type: 'coins', n: 200 }, { type: 'pp', n: 100 }, { type: 'drop', rarity: 'super' }, { type: 'coins', n: 300 },
+    { type: 'credits', n: 80 }, { type: 'pp', n: 160 }, { type: 'gems', n: 20 }, { type: 'drop', rarity: 'epic' },
+  ];
+  for (let i = 0; i < PASS_TIERS; i++) {
+    let r = i < 50 ? passCycle[i % passCycle.length] : passCycle2[i % passCycle2.length];
     if (i === 24) r = { type: 'brawler', bk: 'frost' };
-    else if (i === 49) r = { type: 'drop', rarity: 'legend' };
-    else if (i % 10 === 9) r = { type: 'drop', rarity: 'epic' };
+    else if (i === 49 || i === 74 || i === 99) r = { type: 'drop', rarity: 'legend' };
+    else if (i % 10 === 9) r = { type: 'drop', rarity: i < 50 ? 'epic' : 'mythic' };
     PASS.push({ tier: i + 1, xp: (i + 1) * PASS_TIER_XP, reward: r });
   }
   const PASS_BONUS_XP = 1000;
@@ -87,8 +99,8 @@ const Meta = (() => {
   };
   const DAILY_WIN_DROPS = 5; // the first wins of each day give a drop each
 
-  // ---- events: 4 slots with rotating maps, like the original's event list ----
-  const EVENT_SLOTS = [['gem'], ['sd'], ['ball'], ['ko', 'bounty']];
+  // ---- events: one slot per mode, each with its maps rotating, like the original's event list ----
+  const EVENT_SLOTS = [['gem'], ['sd'], ['ball'], ['ko'], ['bounty']];
   const ROTATE_S = 4 * 3600;
 
   const MODE_ROLE_W = {
@@ -111,7 +123,7 @@ const Meta = (() => {
   const owned = (bk) => !!S().brawlers[bk];
   const bState = (bk) => {
     const b = S().brawlers[bk];
-    return b ? { tro: b.tro, best: b.best, lvl: b.lvl, pp: S().pp | 0, gadget: b.gadget, star: b.star, gad: b.gad, st: b.st, games: b.games, wins: b.wins } : null;
+    return b ? { tro: b.tro, best: b.best, lvl: b.lvl, pp: S().pp | 0, gadget: b.gadget, star: b.star, gad: b.gad, st: b.st, games: b.games, wins: b.wins, mvps: b.mvps | 0 } : null;
   };
   const totalTrophies = () => { let n = 0; for (const k in S().brawlers) n += S().brawlers[k].tro; return n; };
   const band = (tbl, tro) => { for (const r of tbl) if (tro <= r[0]) return r; return tbl[tbl.length - 1]; };
@@ -334,7 +346,7 @@ const Meta = (() => {
     now = now || Date.now();
     const t = now / 1000;
     return EVENT_SLOTS.map((modes, i) => {
-      const off = i * 3600;
+      const off = Math.round(i * ROTATE_S / EVENT_SLOTS.length); // the slots change at different times
       const k = Math.floor((t + off) / ROTATE_S);
       const mode = modes[k % modes.length];
       const maps = mapsFor(mode);
@@ -455,10 +467,46 @@ const Meta = (() => {
   }
 
   // ---- results ----
-  function trophyDelta(mode, outcome, rank, tro, total) {
+  // 3v3 trophies follow how a player did next to their teammates (perfScoreOf, the score that picks
+  // the star player, against what that brawler usually scores). A player well ahead of the team average loses less on a defeat; one well
+  // behind it gains less on a victory. It never adds to a win or to a loss.
+  //   perf: the player's score / the team's average score (1 = average; a team of 3 tops out at 3)
+  const PERF_LOSS = [[1.4, 0.5, 'great'], [1.1, 0.75, 'good']]; // perf at least -> loss kept
+  const PERF_WIN = [[0.5, 0.5, 'low'], [0.8, 0.75, 'fair']]; // perf below -> win kept
+  // Each brawler's usual share of that score in each mode (1 = average), measured over thousands of
+  // bot matches by tools/perf-norm.cjs: a tank or an assassin scores far less than a thrower or a
+  // healer for the same help to the team, so a score is compared with the brawler's usual one.
+  const PERF_NORM = {
+    gem: { bramble: 1.61, brick: 0.57, dax: 0.81, frost: 0.94, gizmo: 1.24, hawk: 0.89, melody: 1.34, nova: 0.83, pip: 1.33, shade: 0.56, sizzle: 1.38, specter: 0.76, thorn: 1.14, volt: 1.04, zip: 0.7 },
+    ball: { bramble: 1.69, brick: 0.53, dax: 0.84, frost: 1.07, gizmo: 1.4, hawk: 0.84, melody: 1.44, nova: 0.9, pip: 1.12, shade: 0.4, sizzle: 1.31, specter: 0.63, thorn: 1.21, volt: 1.12, zip: 0.63 },
+    ko: { bramble: 1.33, brick: 0.32, dax: 0.71, frost: 0.9, gizmo: 1.37, hawk: 1.08, melody: 1.46, nova: 0.73, pip: 2.13, shade: 0.2, sizzle: 2.42, specter: 0.58, thorn: 1.25, volt: 1.17, zip: 0.56 },
+    bounty: { bramble: 1.72, brick: 0.45, dax: 0.79, frost: 1.2, gizmo: 1.44, hawk: 0.98, melody: 1.44, nova: 0.97, pip: 1.04, shade: 0.37, sizzle: 1.08, specter: 0.85, thorn: 1.14, volt: 0.96, zip: 0.85 },
+  };
+  function teamPerf(cfg, result, slot) {
+    const st = result.stats || [], me = cfg.slots[slot];
+    if (!me || !st[slot]) return 1;
+    const norm = PERF_NORM[cfg.mode] || {};
+    const score = (i) => Math.max(0, perfScoreOf(st[i])) / (norm[cfg.slots[i].bk] || 1);
+    const team = cfg.slots.map((s, i) => i).filter((i) => cfg.slots[i].team === me.team && st[i]);
+    const avgScore = team.reduce((a, i) => a + score(i), 0) / team.length;
+    if (team.length < 2 || avgScore < 1) return 1; // too little happened to judge
+    return score(slot) / avgScore;
+  }
+  // -> { mult, tier } for a 3v3 outcome ('' tier: no change)
+  function perfEffect(outcome, perf) {
+    const rows = outcome === 'loss' ? PERF_LOSS : outcome === 'win' ? PERF_WIN : [];
+    for (const [at, mult, tier] of rows) if (outcome === 'loss' ? perf >= at : perf < at) return { mult, tier };
+    return { mult: 1, tier: '' };
+  }
+  function trophyDelta(mode, outcome, rank, tro, total, perfMult) {
     let d;
     if (mode === MODE.SHOWDOWN) d = band(TRO_SD, tro)[1][clamp(rank, 1, 10) - 1];
-    else d = outcome === 'win' ? band(TRO_3V3, tro)[1] : outcome === 'loss' ? band(TRO_3V3, tro)[2] : 0;
+    else {
+      d = outcome === 'win' ? band(TRO_3V3, tro)[1] : outcome === 'loss' ? band(TRO_3V3, tro)[2] : 0;
+      // performance: rounded in the player's favour, so it only ever takes off part of the change
+      const m = perfMult == null ? 1 : perfMult;
+      if (m !== 1) d = d > 0 ? Math.ceil(d * m) : d < 0 ? 0 - Math.floor(-d * m) : 0;
+    }
     if (total < NEWBIE_TOTAL) {
       if (d > 0) d = Math.round(d * NEWBIE_WIN_MULT);
       if (d < 0 && tro < NEWBIE_SAFE) d = 0;
@@ -490,7 +538,11 @@ const Meta = (() => {
     const d = daily(now);
     const b = s.brawlers[me.bk];
     const totalBefore = totalTrophies();
-    const delta = b ? trophyDelta(mode, outcome, rank, b.tro, totalBefore) : 0;
+    // performance in 3v3 (not for a player who left: the full loss applies)
+    const perf = mode === MODE.SHOWDOWN || abandoned ? 1 : teamPerf(cfg, result, slot);
+    const pe = mode === MODE.SHOWDOWN || abandoned ? { mult: 1, tier: '' } : perfEffect(outcome, perf);
+    const baseDelta = b ? trophyDelta(mode, outcome, rank, b.tro, totalBefore) : 0;
+    const delta = b ? trophyDelta(mode, outcome, rank, b.tro, totalBefore, pe.mult) : 0;
     if (b) {
       b.tro += delta; b.best = Math.max(b.best, b.tro); b.games++;
       if (outcome === 'win') b.wins++;
@@ -503,7 +555,7 @@ const Meta = (() => {
     if (outcome === 'win') { ss.wins++; ss.streak++; ss.bestStreak = Math.max(ss.bestStreak, ss.streak); } else if (outcome === 'loss') { ss.losses++; ss.streak = 0; } else ss.draws++;
     if (mode === MODE.SHOWDOWN && rank === 1) ss.sdWins++;
     ss.kills += st.kills | 0; ss.deaths += st.deaths | 0;
-    if (mvp) ss.mvps++;
+    if (mvp) { ss.mvps++; if (b) b.mvps = (b.mvps | 0) + 1; }
     // pass XP
     const passBefore = passState().tier;
     let xp = abandoned ? 0 : passXpFor(mode, outcome, rank, mvp);
@@ -534,7 +586,7 @@ const Meta = (() => {
     saveGame();
     return {
       friendly: false, outcome, rank, mvp, won, stats: st,
-      bk: me.bk, troDelta: delta, tro: b ? b.tro : 0, best: b ? b.best : 0, totalBefore, totalAfter,
+      bk: me.bk, troDelta: delta, troBase: baseDelta, perf, perfTier: delta !== baseDelta ? pe.tier : '', tro: b ? b.tro : 0, best: b ? b.best : 0, totalBefore, totalAfter,
       newbie: totalBefore < NEWBIE_TOTAL, passXp: xp, passTierUps: passAfter - passBefore,
       dropEarned, dailyWins: d.wins, dailyWinMax: DAILY_WIN_DROPS, questsDone, roadReady: road.ready, roadNext: road.next,
     };
@@ -544,6 +596,6 @@ const Meta = (() => {
     RARITIES, ROAD, PASS, PASS_TIER_XP, UP_COINS, UP_PP, CREDIT_COST, GADGET_LVL, STAR_LVL, NEWBIE_TOTAL, DAILY_WIN_DROPS,
     owned, bState, totalTrophies, upgradeCost, upgrade, gearCost, buyGear, setGear, buyBrawler, creditCost, select,
     roadState, claimRoad, passState, claimPass, pendingDrops, openDrop, shop, buy, quests, daily,
-    events, matchCfg, friendlyCfg, botProfile, applyResult, trophyDelta, mapsFor, grant,
+    events, matchCfg, friendlyCfg, botProfile, applyResult, trophyDelta, teamPerf, perfEffect, PERF_NORM, mapsFor, grant,
   };
 })();
