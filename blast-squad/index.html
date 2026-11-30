@@ -13461,6 +13461,11 @@ const UI = (() => {
     else if (U.screen === 'panel' && PANELS[U.panelName]) PANELS[U.panelName](U.panelArg);
   };
 
+  // The road and the pass list every step; open them scrolled to where the player is.
+  function scrollTrack(P, first) {
+    const tr = P.querySelector('.track'), n = tr && tr.children[first];
+    if (n) tr.scrollLeft = n.offsetLeft - tr.offsetLeft;
+  }
   const PANELS = {
     events() {
       const evs = Meta.events(Date.now());
@@ -13548,11 +13553,12 @@ const UI = (() => {
       const nodes = Meta.ROAD;
       const first = Math.max(0, rs.claimed - 2);
       const body = `<div class="card" style="display:flex;justify-content:space-between;align-items:center"><span class="o"><i class="troi"></i> ${fmtNum(rs.total)} total trophies${rs.hi > rs.total ? ` <span class="muted">(best ${fmtNum(rs.hi)})</span>` : ''}</span>${rs.ready ? `<button class="btn y o" data-claim>Claim ${rs.ready} reward${rs.ready > 1 ? 's' : ''}</button>` : rs.next ? `<span class="muted">Next at ${rs.next.t}</span>` : ''}</div>
-        <div class="track" id="roadtrack">${nodes.slice(first, first + 40).map((n, j) => {
-          const i = first + j, done = i < rs.claimed, ready = !done && n.t <= rs.hi;
+        <div class="track" id="roadtrack">${nodes.map((n, i) => {
+          const done = i < rs.claimed, ready = !done && n.t <= rs.hi;
           return `<div class="node ${done ? 'done' : ''} ${ready ? 'ready' : ''}"><div class="nt o"><i class="troi"></i> ${n.t}</div><div class="rw">${rewardIcon(n.reward)}</div><div style="font-size:.65em">${done ? 'Claimed' : ready ? 'Ready!' : ''}</div></div>`;
         }).join('')}</div>`;
       const P = panel('Trophy Road', body);
+      scrollTrack(P, first);
       bind(P, '[data-claim]', () => {
         const got = Meta.claimRoad();
         snd('unlock');
@@ -13565,11 +13571,12 @@ const UI = (() => {
       const first = Math.max(0, ps.claimed - 2);
       const body = `<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:1em"><div style="flex:1"><div class="o">Tier ${ps.tier} / ${tiers.length}</div><div class="qbar"><i style="width:${clamp(ps.tierXp / Math.max(1, ps.tierNeed), 0, 1) * 100}%"></i></div><div class="muted" style="font-size:.7em">${ps.tierXp} / ${ps.tierNeed} XP · play matches and finish quests</div></div>
         ${ps.claimed < ps.tier ? `<button class="btn y o" data-claim>Claim tier ${ps.claimed + 1}</button>` : ps.bonusReady > 0 ? '<button class="btn y o" data-bonus>Claim bonus drop</button>' : ''}</div>
-        <div class="track">${tiers.slice(first, first + 30).map((t) => {
+        <div class="track">${tiers.map((t) => {
           const done = t.tier <= ps.claimed, ready = !done && t.tier <= ps.tier;
           return `<div class="node ${done ? 'done' : ''} ${ready ? 'ready' : ''}"><div class="nt o">Tier ${t.tier}</div><div class="rw">${rewardIcon(t.reward)}</div></div>`;
         }).join('')}</div>`;
       const P = panel('Blast Pass', body);
+      scrollTrack(P, first);
       bind(P, '[data-claim]', () => { const g = Meta.claimPass(Meta.passState().claimed + 1); snd('confirm'); if (g) U.toast('Got ' + rewardText(g)); PANELS.pass(); });
       bind(P, '[data-bonus]', () => { const g = Meta.claimPass(0); if (g) U.toast('Bonus drop!'); PANELS.pass(); });
     },
